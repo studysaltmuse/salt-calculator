@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>塩分計算機 — Salt Calculator | Museの工房</title>
+<meta name="description" content="料理の総重量と目標の塩分濃度から、必要な塩の量を計算。醤油・味噌など調味料の塩分も差し引いて、1人分の塩分と減塩のコツまで分かる実用ツール。">
+<meta name="theme-color" content="#0f172a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 5 L88 50 L50 95 L12 50 Z' fill='%23f8fafc' stroke='%237dd3fc' stroke-width='6'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#0f172a; --bg2:#0b1224; --panel:#16213b; --panel2:#1e2c4d;
+    --text:#f4f7ff; --muted:#a9b7d6; --line:rgba(255,255,255,.10);
+    --accent:#7dd3fc; --accent2:#fbbf24; --pink:#fb7185; --ok:#34d399; --violet:#a78bfa;
+    --shadow:0 24px 60px rgba(0,0,0,.45);
+    --chip:rgba(125,211,252,.13); --chip-line:rgba(125,211,252,.35);
+    --input:rgba(255,255,255,.06);
+  }
+  html[data-theme="light"]{
+    --bg:#eef4fb; --bg2:#e2edf8; --panel:#ffffff; --panel2:#f4f9ff;
+    --text:#16233c; --muted:#54678a; --line:rgba(22,35,60,.12);
+    --accent:#0284c7; --accent2:#d97706; --pink:#e11d48; --ok:#059669; --violet:#7c3aed;
+    --shadow:0 20px 44px rgba(38,64,110,.16);
+    --chip:rgba(2,132,199,.09); --chip-line:rgba(2,132,199,.30);
+    --input:rgba(22,35,60,.05);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{
+    font-family:ui-rounded,"Hiragino Maru Gothic ProN","Hiragino Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+    background:
+      radial-gradient(900px 520px at 12% -10%, rgba(125,211,252,.25), transparent 60%),
+      radial-gradient(820px 520px at 92% 0%, rgba(251,191,36,.14), transparent 55%),
+      linear-gradient(180deg,var(--bg),var(--bg2));
+    color:var(--text); min-height:100vh;
+  }
+  .wrap{width:min(920px,100%);margin:0 auto;padding:22px 18px 44px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:12px}
+  .logo{width:48px;height:48px;display:grid;place-items:center;border-radius:15px;font-size:25px;
+    background:linear-gradient(145deg,var(--panel2),var(--panel));border:1px solid var(--line);box-shadow:var(--shadow)}
+  .brand .name{font-weight:900;font-size:18px}
+  .brand .handle{color:var(--muted);font-size:13px;font-weight:700}
+  .brand a{color:inherit;text-decoration:none}
+  button{font:inherit;font-weight:800;border:0;border-radius:999px;cursor:pointer}
+  .ghost{background:var(--panel);color:var(--text);border:1px solid var(--line);padding:9px 16px}
+  button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+  .hero{text-align:center;padding:40px 8px 8px}
+  .kicker{color:var(--accent);font-weight:900;letter-spacing:.28em;font-size:12.5px}
+  h1{margin:10px 0 8px;font-size:clamp(34px,7vw,56px);line-height:1.12}
+  h1 .salt{background:linear-gradient(92deg,var(--accent),var(--violet) 55%,var(--accent2));
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .lead{color:var(--muted);line-height:1.9;max-width:60ch;margin:0 auto}
+
+  .card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);
+    border-radius:22px;padding:22px;box-shadow:0 14px 36px rgba(0,0,0,.22);margin-top:20px}
+  .card h2{margin:0 0 6px;font-size:20px}
+  .card .note{color:var(--muted);font-size:13.5px;line-height:1.75;margin:0 0 14px}
+
+  .presets{display:flex;flex-wrap:wrap;gap:8px}
+  .preset{background:var(--chip);border:1px solid var(--chip-line);color:var(--text);
+    padding:9px 14px;font-size:14px;transition:transform .12s ease}
+  .preset:hover{transform:translateY(-2px)}
+  .preset.active{background:linear-gradient(180deg,#fde68a,var(--accent2));color:#3a2a00;border-color:transparent}
+  .preset small{opacity:.75;font-weight:700}
+
+  .fields{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .field label{display:block;font-weight:900;font-size:14px;margin-bottom:7px}
+  .field .hint{color:var(--muted);font-size:12.5px;font-weight:700;margin-top:6px;line-height:1.6}
+  .numrow{display:flex;align-items:center;gap:9px}
+  input[type="number"],select{
+    width:100%;font:inherit;font-weight:900;font-size:19px;color:var(--text);
+    background:var(--input);border:1px solid var(--line);border-radius:14px;padding:12px 14px;
+    font-variant-numeric:tabular-nums}
+  .unit{color:var(--muted);font-weight:900;flex:none}
+  input[type="range"]{width:100%;accent-color:var(--accent);height:32px}
+  .slider-val{font-size:15px;font-weight:900;color:var(--accent);font-variant-numeric:tabular-nums}
+
+  /* gauge */
+  .gauge{margin-top:18px}
+  .gauge-bar{position:relative;height:18px;border-radius:999px;overflow:hidden;display:flex}
+  .gauge-bar div{height:100%}
+  .g1{background:#38bdf8;flex:0 0 30%}   /* 0-0.6 */
+  .g2{background:#34d399;flex:0 0 20%}   /* 0.6-1.0 */
+  .g3{background:#fbbf24;flex:0 0 20%}   /* 1.0-1.4 */
+  .g4{background:#fb7185;flex:1}         /* 1.4-2.0 */
+  .gauge-marker{position:relative;height:0}
+  .gauge-marker span{position:absolute;top:-24px;transform:translateX(-50%);font-size:19px;
+    transition:left .18s ease;filter:drop-shadow(0 3px 5px rgba(0,0,0,.4))}
+  .gauge-labels{display:flex;justify-content:space-between;color:var(--muted);
+    font-size:11.5px;font-weight:800;margin-top:7px}
+
+  .seasonings{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+  .seasoning{background:var(--input);border:1px solid var(--line);border-radius:16px;padding:14px}
+  .seasoning label{display:block;font-weight:900;font-size:14px;margin-bottom:8px}
+  .seasoning .salt-of{color:var(--muted);font-size:12.5px;font-weight:700;margin-top:7px;line-height:1.6}
+  .seasoning input{font-size:17px;padding:9px 11px}
+
+  .result{text-align:center;padding:28px 22px}
+  .result .cap{color:var(--muted);font-weight:900;letter-spacing:.14em;font-size:13px}
+  .big{font-size:clamp(52px,11vw,84px);font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums}
+  .big .g{font-size:.42em;color:var(--accent)}
+  .big-sub{color:var(--muted);line-height:1.9;font-weight:700}
+  .big-sub b{color:var(--text)}
+  .warn{color:var(--pink);font-weight:900}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:18px;text-align:left}
+  .stat{background:var(--input);border:1px solid var(--line);border-radius:16px;padding:14px}
+  .stat .num{font-size:24px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1.25}
+  .stat .cap2{color:var(--muted);font-size:12px;font-weight:800;line-height:1.6}
+  .bar{height:10px;border-radius:999px;background:var(--input);border:1px solid var(--line);
+    overflow:hidden;margin-top:9px}
+  .bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--ok),var(--accent2),var(--pink));
+    transition:width .25s ease}
+  .actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:20px}
+  .primary{background:linear-gradient(180deg,#bae6fd,var(--accent));color:#082f49;padding:12px 22px;
+    box-shadow:0 10px 24px rgba(125,211,252,.28)}
+  html[data-theme="light"] .primary{color:#fff}
+  .secondary{background:var(--panel);color:var(--text);border:1px solid var(--line);padding:12px 22px}
+
+  .tips{margin:0;padding-left:1.25em;line-height:2;color:var(--muted)}
+  .tips b{color:var(--text)}
+  .history{list-style:none;margin:0;padding:0;display:grid;gap:9px}
+  .history li{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;
+    background:var(--input);border:1px solid var(--line);border-radius:14px;padding:11px 15px;
+    font-size:14px;font-weight:700;line-height:1.7}
+  .history .when{color:var(--muted);font-size:12.5px}
+  .empty{color:var(--muted);line-height:1.8}
+  footer{margin-top:44px;text-align:center;color:var(--muted);font-size:13.5px;line-height:2}
+  footer a{color:var(--accent);font-weight:800;text-decoration:none}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);z-index:60;
+    background:var(--panel2);color:var(--text);border:1px solid var(--chip-line);
+    padding:11px 20px;border-radius:999px;font-weight:800;font-size:14px;box-shadow:var(--shadow);
+    opacity:0;pointer-events:none;transition:opacity .25s ease,transform .25s ease;max-width:92vw;text-align:center}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  @media (max-width:620px){ .fields{grid-template-columns:1fr} }
+  @media (prefers-reduced-motion:reduce){ *{transition-duration:.001s !important} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo" aria-hidden="true">🧮</div>
+      <div>
+        <div class="name">塩分計算機</div>
+        <div class="handle"><a href="https://studysaltmuse.github.io/">◆ Museの工房</a> — Salt Calculator</div>
+      </div>
+    </div>
+    <button class="ghost" id="themeBtn" type="button" aria-pressed="false">☀️ ライト</button>
+  </header>
+
+  <div class="hero">
+    <div class="kicker">SALT CALCULATOR</div>
+    <h1>塩加減を、<span class="salt">数字で決める</span></h1>
+    <p class="lead">料理の総重量と目標の塩分濃度を入れると、必要な塩の量が出ます。
+    醤油や味噌を使う分は差し引いて、「あと塩を何g足せばいいか」まで計算します。</p>
+  </div>
+
+  <section class="card" aria-labelledby="presetTitle">
+    <h2 id="presetTitle">🍳 料理の目安から選ぶ</h2>
+    <p class="note">一般的な味付けの目安です。選ぶと目標濃度が入ります（あとから調整できます）。</p>
+    <div class="presets" id="presets"></div>
+  </section>
+
+  <section class="card" aria-labelledby="inputTitle">
+    <h2 id="inputTitle">⚖️ 材料と目標</h2>
+    <p class="note">総重量は、具材＋水・だしなど「食べる部分ぜんぶ」の重さです。</p>
+    <div class="fields">
+      <div class="field">
+        <label for="weight">料理の総重量</label>
+        <div class="numrow"><input type="number" id="weight" value="500" min="1" max="20000" step="10"><span class="unit">g</span></div>
+        <div class="hint">例: 味噌汁2人分 ≒ 400g、煮物 ≒ 600g</div>
+      </div>
+      <div class="field">
+        <label for="servings">何人分？</label>
+        <div class="numrow"><input type="number" id="servings" value="2" min="1" max="50" step="1"><span class="unit">人分</span></div>
+        <div class="hint">1人分の塩分を出すために使います</div>
+      </div>
+      <div class="field">
+        <label for="percent">目標の塩分濃度 <span class="slider-val" id="percentVal">0.9%</span></label>
+        <input type="range" id="percent" min="0.2" max="2" step="0.05" value="0.9">
+        <div class="hint" id="percentHint">標準的な味付けの範囲です</div>
+      </div>
+      <div class="field">
+        <label for="daily">1日の塩分目標（目安）</label>
+        <select id="daily">
+          <option value="7.5">成人男性 7.5g未満</option>
+          <option value="6.5" selected>成人女性 6.5g未満</option>
+          <option value="5">WHO推奨 5g未満</option>
+          <option value="6">高血圧の目安 6g未満</option>
+        </select>
+        <div class="hint">「日本人の食事摂取基準」等の目安。持病がある方は医師の指示を優先してください</div>
+      </div>
+    </div>
+    <div class="gauge" aria-hidden="true">
+      <div class="gauge-marker"><span id="gaugeMarker">◆</span></div>
+      <div class="gauge-bar"><div class="g1"></div><div class="g2"></div><div class="g3"></div><div class="g4"></div></div>
+      <div class="gauge-labels"><span>0% 薄味</span><span>0.6%</span><span>1.0% 標準〜しっかり</span><span>1.4%</span><span>2.0% 濃い</span></div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="seasonTitle">
+    <h2 id="seasonTitle">🥄 ほかの調味料も使う？</h2>
+    <p class="note">使う分を入れると、その塩分を差し引いて「足す塩」を計算します。使わないものは0のままでOK。
+    塩分量は一般的な製品の目安です（製品により差があります）。</p>
+    <div class="seasonings" id="seasonings"></div>
+  </section>
+
+  <section class="card result" aria-labelledby="resultTitle">
+    <div class="cap" id="resultTitle">あと足す塩は</div>
+    <div class="big"><span id="addSalt">4.5</span><span class="g"> g</span></div>
+    <div class="big-sub" id="resultSub"></div>
+    <div class="stats">
+      <div class="stat"><div class="num" id="statTotal">4.5g</div><div class="cap2">料理全体の塩分（目標）</div></div>
+      <div class="stat"><div class="num" id="statPer">2.3g</div><div class="cap2">1人分の塩分</div></div>
+      <div class="stat">
+        <div class="num" id="statDaily">35%</div>
+        <div class="cap2" id="statDailyCap">1日の目標に対する割合（1人分）</div>
+        <div class="bar"><i id="dailyBar" style="width:35%"></i></div>
+      </div>
+      <div class="stat"><div class="num" id="statTsp">小さじ 0.8</div><div class="cap2">足す塩の目安（小さじ1 ≒ 塩6g）</div></div>
+    </div>
+    <div class="actions">
+      <button class="primary" id="copyBtn" type="button">📋 結果をコピー</button>
+      <button class="secondary" id="saveBtn" type="button">◆ この計算を記録</button>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="tipsTitle">
+    <h2 id="tipsTitle">🌿 塩を減らしてもおいしくするコツ</h2>
+    <ul class="tips">
+      <li><b>だし・うま味を足す</b> — 昆布・鰹・きのこ・トマトのうま味で、薄味でも満足感が出ます。</li>
+      <li><b>酸味と香り</b> — レモン・酢・柚子・胡椒・ハーブ・ごま油の香りは、塩味の物足りなさを補います。</li>
+      <li><b>表面に味をつける</b> — 中まで染み込ませるより、仕上げに表面へ。舌に触れる分だけ効きます。</li>
+      <li><b>熱々で出す</b> — 温かい料理は塩味を感じやすく、同じ濃度でもしっかりした味に感じます。</li>
+      <li><b>汁は残す</b> — 麺類や味噌汁は、汁を飲み干さないだけで塩分を大きく減らせます。</li>
+    </ul>
+  </section>
+
+  <section class="card" aria-labelledby="historyTitle">
+    <h2 id="historyTitle">📒 計算の記録</h2>
+    <p class="note">「この計算を記録」でここに残ります（このブラウザに最大10件保存）。</p>
+    <ul class="history" id="history"></ul>
+    <p class="empty" id="historyEmpty">まだ記録はありません。よく作る料理の塩加減を残しておくと便利です。</p>
+  </section>
+
+  <footer>
+    <div>◆ Museの工房 — <a href="https://studysaltmuse.github.io/">工房ハブへ戻る</a> ・
+    <a href="https://github.com/studysaltmuse/salt-calculator">コードを見る</a></div>
+    <div>塩分量は目安です。正確な値は食品表示を確認してください。</div>
+  </footer>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+
+  /* ---------- theme ---------- */
+  const THEME_KEY = "salt-calculator-theme";
+  const themeBtn = $("themeBtn");
+  function applyTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    const dark = theme !== "light";
+    themeBtn.textContent = dark ? "☀️ ライト" : "🌙 ダーク";
+    themeBtn.setAttribute("aria-pressed", String(!dark));
+    document.querySelector('meta[name="theme-color"]')
+      .setAttribute("content", dark ? "#0f172a" : "#eef4fb");
+  }
+  const savedTheme = localStorage.getItem(THEME_KEY);
+  applyTheme(savedTheme === "light" || savedTheme === "dark" ? savedTheme
+    : (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"));
+  themeBtn.addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+    localStorage.setItem(THEME_KEY, next);
+    applyTheme(next);
+  });
+
+  /* ---------- data ---------- */
+  // 料理プリセット: 一般的な塩分濃度の目安(%)
+  const PRESETS = [
+    { icon: "🍲", name: "味噌汁・スープ", pct: 0.8 },
+    { icon: "🥘", name: "煮物", pct: 1.1 },
+    { icon: "🍳", name: "炒め物", pct: 0.8 },
+    { icon: "🍝", name: "パスタ茹で湯", pct: 1.0 },
+    { icon: "🥗", name: "サラダ・和え物", pct: 0.6 },
+    { icon: "🍙", name: "おにぎり", pct: 0.7 },
+    { icon: "🐟", name: "焼き魚の下味", pct: 1.2 },
+    { icon: "🥒", name: "浅漬け", pct: 1.8 },
+  ];
+  // 調味料: 大さじ1あたりの塩分(g)の目安
+  const SEASONINGS = [
+    { id: "soy",   icon: "🍶", name: "醤油",       per: 2.6, unit: "大さじ" },
+    { id: "miso",  icon: "🫘", name: "味噌",       per: 2.2, unit: "大さじ" },
+    { id: "mentsuyu", icon: "🍜", name: "めんつゆ(3倍濃縮)", per: 2.4, unit: "大さじ" },
+    { id: "ketchup",  icon: "🍅", name: "ケチャップ", per: 0.5, unit: "大さじ" },
+    { id: "mayo",     icon: "🥚", name: "マヨネーズ", per: 0.3, unit: "大さじ" },
+    { id: "consomme", icon: "🧅", name: "コンソメ顆粒", per: 1.8, unit: "小さじ" },
+  ];
+  const TSP_SALT_G = 6; // 小さじ1の塩 ≒ 6g
+
+  const presetsEl = $("presets");
+  let activePreset = null;
+  for (const p of PRESETS) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "preset";
+    b.innerHTML = p.icon + " " + p.name + " <small>" + p.pct.toFixed(1) + "%</small>";
+    b.addEventListener("click", () => {
+      $("percent").value = p.pct;
+      activePreset = p;
+      update();
+    });
+    b.dataset.name = p.name;
+    presetsEl.appendChild(b);
+  }
+
+  const seasoningsEl = $("seasonings");
+  for (const s of SEASONINGS) {
+    const div = document.createElement("div");
+    div.className = "seasoning";
+    div.innerHTML =
+      '<label for="sea-' + s.id + '">' + s.icon + " " + s.name + "</label>" +
+      '<div class="numrow"><input type="number" id="sea-' + s.id + '" value="0" min="0" max="50" step="0.5">' +
+      '<span class="unit">' + s.unit + "</span></div>" +
+      '<div class="salt-of">' + s.unit + "1 ≒ 塩分 " + s.per.toFixed(1) + 'g<br><span id="sea-salt-' + s.id + '"></span></div>';
+    seasoningsEl.appendChild(div);
+  }
+
+  /* ---------- toast ---------- */
+  const toast = $("toast");
+  let toastTimer = null;
+  function showToast(text) {
+    toast.textContent = text;
+    toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
+  }
+
+  /* ---------- calculation ---------- */
+  const fmt = (n, d = 1) => (Math.round(n * 10 ** d) / 10 ** d).toFixed(d);
+  function readInputs() {
+    const weight = Math.max(0, Number($("weight").value) || 0);
+    const servings = Math.max(1, Math.round(Number($("servings").value) || 1));
+    const pct = Number($("percent").value) || 0;
+    const daily = Number($("daily").value) || 6.5;
+    let seasoningSalt = 0;
+    const used = [];
+    for (const s of SEASONINGS) {
+      const amount = Math.max(0, Number($("sea-" + s.id).value) || 0);
+      const salt = amount * s.per;
+      seasoningSalt += salt;
+      $("sea-salt-" + s.id).textContent = amount > 0 ? "→ 塩分 " + fmt(salt) + "g" : "";
+      if (amount > 0) used.push(s.name + " " + s.unit + amount);
+    }
+    const targetSalt = weight * pct / 100;
+    const addSalt = targetSalt - seasoningSalt;
+    return { weight, servings, pct, daily, seasoningSalt, targetSalt, addSalt, used };
+  }
+
+  function pctHint(pct) {
+    if (pct < 0.6) return "かなり薄味。だしや酸味で補うのがおすすめ";
+    if (pct < 0.8) return "薄味〜やさしい味付けの範囲です";
+    if (pct <= 1.0) return "標準的な味付けの範囲です";
+    if (pct <= 1.4) return "しっかりした味付け。ごはんが進む濃さ";
+    return "かなり濃い味付け。漬物や保存食向けの濃さです";
+  }
+
+  let current = null;
+  function update() {
+    const r = readInputs();
+    current = r;
+    $("percentVal").textContent = fmt(r.pct, 2).replace(/0$/, "") + "%";
+    $("percentHint").textContent = pctHint(r.pct);
+    $("gaugeMarker").style.left = Math.min(100, r.pct / 2 * 100) + "%";
+    for (const b of presetsEl.children) {
+      b.classList.toggle("active", !!activePreset && b.dataset.name === activePreset.name
+        && Math.abs(r.pct - activePreset.pct) < 0.001);
+    }
+
+    const over = r.addSalt < 0;
+    $("addSalt").textContent = over ? "0" : fmt(r.addSalt);
+    const sub = [];
+    if (r.weight <= 0) {
+      sub.push("総重量を入れると計算します");
+    } else if (over) {
+      sub.push('<span class="warn">調味料だけで目標を ' + fmt(-r.addSalt) + "g 超えています。</span>");
+      sub.push("塩は足さず、調味料を減らすか総重量を増やしてみてください");
+    } else {
+      sub.push("総重量 <b>" + r.weight + "g</b> × 濃度 <b>" + fmt(r.pct, 2).replace(/0$/, "") + "%</b> = 塩分ぜんぶで <b>" + fmt(r.targetSalt) + "g</b>");
+      if (r.seasoningSalt > 0) {
+        sub.push("調味料の塩分 <b>" + fmt(r.seasoningSalt) + "g</b> を引いた残りです");
+      }
+      if (r.addSalt > 0 && r.addSalt < 0.5) sub.push("ひとつまみ（約0.5g）より少なめです");
+    }
+    $("resultSub").innerHTML = sub.join("<br>");
+
+    $("statTotal").textContent = fmt(r.targetSalt) + "g";
+    const per = r.targetSalt / r.servings;
+    $("statPer").textContent = fmt(per) + "g";
+    const dailyPct = r.daily > 0 ? per / r.daily * 100 : 0;
+    $("statDaily").textContent = Math.round(dailyPct) + "%";
+    $("dailyBar").style.width = Math.min(100, dailyPct) + "%";
+    $("statTsp").textContent = over ? "足さない" : "小さじ " + fmt(Math.max(0, r.addSalt) / TSP_SALT_G);
+  }
+
+  for (const id of ["weight", "servings", "percent", "daily",
+                    ...SEASONINGS.map((s) => "sea-" + s.id)]) {
+    $(id).addEventListener("input", update);
+    $(id).addEventListener("change", update);
+  }
+  $("percent").addEventListener("input", () => { /* 手動調整したらプリセット表示はupdate側で判定 */ });
+
+  /* ---------- copy & history ---------- */
+  function resultText() {
+    const r = current;
+    const lines = [
+      "🧮 塩分計算機の結果",
+      "総重量 " + r.weight + "g / 目標濃度 " + fmt(r.pct, 2).replace(/0$/, "") + "% / " + r.servings + "人分",
+    ];
+    if (r.used.length) lines.push("調味料: " + r.used.join("、") + "（塩分 " + fmt(r.seasoningSalt) + "g）");
+    lines.push(r.addSalt < 0
+      ? "塩は足さない（調味料だけで " + fmt(-r.addSalt) + "g 超過）"
+      : "あと足す塩: " + fmt(r.addSalt) + "g（小さじ " + fmt(r.addSalt / TSP_SALT_G) + "）");
+    lines.push("1人分の塩分: " + fmt(r.targetSalt / r.servings) + "g");
+    lines.push("https://studysaltmuse.github.io/salt-calculator/");
+    return lines.join("\n");
+  }
+  $("copyBtn").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(resultText());
+      showToast("📋 結果をコピーしました");
+    } catch (_) {
+      showToast("コピーできませんでした（ブラウザの許可を確認してね）");
+    }
+  });
+
+  const HISTORY_KEY = "salt-calculator-history";
+  function loadHistory() {
+    try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]") || []; }
+    catch (_) { return []; }
+  }
+  function renderHistory() {
+    const list = loadHistory();
+    const ul = $("history");
+    ul.innerHTML = "";
+    $("historyEmpty").style.display = list.length ? "none" : "";
+    for (const item of list) {
+      const li = document.createElement("li");
+      const main = document.createElement("span");
+      main.textContent = item.text;
+      const when = document.createElement("span");
+      when.className = "when";
+      when.textContent = item.when;
+      li.append(main, when);
+      ul.appendChild(li);
+    }
+  }
+  $("saveBtn").addEventListener("click", () => {
+    const r = current;
+    if (!r || r.weight <= 0) { showToast("先に総重量を入れてね"); return; }
+    const text = (activePreset ? activePreset.icon + " " + activePreset.name + " / " : "")
+      + r.weight + "g・" + fmt(r.pct, 2).replace(/0$/, "") + "%・" + r.servings + "人分 → 足す塩 "
+      + (r.addSalt < 0 ? "0g（超過）" : fmt(r.addSalt) + "g")
+      + (r.used.length ? "（" + r.used.join("、") + "）" : "");
+    const now = new Date();
+    const when = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-"
+      + String(now.getDate()).padStart(2, "0") + " "
+      + String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+    const list = [{ text, when }, ...loadHistory()].slice(0, 10);
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
+    renderHistory();
+    showToast("◆ 記録しました");
+  });
+
+  update();
+  renderHistory();
+})();
+</script>
+</body>
+</html>
